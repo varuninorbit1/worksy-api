@@ -1,0 +1,8 @@
+name: Bug report
+description: Something broke or doesn’t work
+labels: ["bug"]
+body:
+  - type: textarea
+    attributes: { label: What happened?, placeholder: Steps, expected vs actual }
+  - type: input
+    attributes: { label: Commit SHA / branch }
