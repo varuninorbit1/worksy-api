@@ -19,7 +19,10 @@ return [
 
     'allowed_methods' => ['*'],
 
-    'allowed_origins' => ['*'],
+    //'allowed_origins' => ['*'],
+    'allowed_origins' => [
+        'http://worksy.local:8080',
+    ],
 
     'allowed_origins_patterns' => [],
 
