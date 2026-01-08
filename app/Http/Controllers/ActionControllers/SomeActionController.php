@@ -48,6 +48,6 @@ class SomeActionController extends Controller
             }
      */
     public function request(){
-       return $this->request->all();
+       return ["message" => "Saved successfully"];
     }
 }

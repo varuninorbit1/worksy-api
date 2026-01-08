@@ -16,3 +16,11 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', function () {
     return view('welcome');
 });
+
+
+Route::get('/xdebug-test', function () {
+    $a = 10;
+    $b = 20;
+    $c = $a + $b; // breakpoint here
+    return "Xdebug working";
+});

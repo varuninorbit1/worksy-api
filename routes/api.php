@@ -57,7 +57,7 @@ Route::prefix('conact')->group(function () {
 });
 
 Route::prefix('authi')->group(function () {
-    Route::any('{apiGroup}/{controller}/{action}/{callType?}', [ActionControllerAuthi::class, 'index'])
+    Route::any('{apiGroup}/{controller}/{actionName}/{callType?}', [ActionControllerAuthi::class, 'index'])
         ->middleware(['auth:sanctum']);
 });
 
