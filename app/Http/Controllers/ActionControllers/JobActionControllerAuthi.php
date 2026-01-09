@@ -40,52 +40,6 @@ the functions would be*/
 
     public function createJob()
     {
-        //here the request will get the job details which will be having json data as
-        /*
-    {
-    "category": "Cleaning Services",
-    "subcategory": "Outdoor Cleaning",
-    "task": "Water Tank Cleaning",
-    "id": "1",  //this is the task id
-    "customer_id": \Auth::user()->id, //this is the customer id who is creating the job
-    "state": "created",
-    "slugs": {
-        "category": "cleaning-services",
-        "subcategory": "outdoor-cleaning",
-        "task": "water-tank-cleaning"
- }
-
-    this all will be in the $this->request.
-    After getting this request it shoule be stored in the jobs table with state as created.
-
-    the job table structure is as below
-job_id	bigint(20) unsigned Auto Increment
-customer_id	bigint(20) unsigned
-worker_id	bigint(20) unsigned NULL
-category	longtext utf8mb4_bin
-status	varchar(255)
-created_at	timestamp NULL
-updated_at	timestamp NULL
-
-Indexes
-PRIMARY	job_id
-INDEX	customer_id
-INDEX	worker_id
-INDEX	status
- */
-
-
-        // Validate incoming request
-        /*
-        $validated = $this->request->validate([
-            'category'    => 'required|string',
-            'subcategory' => 'required|string',
-            'task'        => 'required|string',
-            'id'          => 'required|integer', // task id
-            'state'       => 'nullable|string',
-            'slugs'       => 'nullable|array',
-        ]);*/
-
         // Create job
         $request = $this->request;
 
@@ -101,12 +55,91 @@ INDEX	status
             'job'     => $job,
         ], 201);
 
-        return response()->json(['message' => 'Job created successfully','data'=>$job], 201);
+        return response()->json(['message' => 'Job created successfully', 'data' => $job], 201);
     }
+
+    public function jobDetails()
+    {
+        $request = $this->request;
+        $jobId = $request->input('jobId');
+        $job = Job::find($jobId);
+        if (!$job) {
+            return response()->json(['message' => 'Job not found'], 404);
+        } else {
+            return response()->json(['message' => 'Job details fetched successfully', 'data' => json_decode($job->category)], 200);
+        }
+    }
+
+    public function jobsList()
+    {
+        $jobs = Job::all();
+        return response()->json(['message' => 'Jobs fetched successfully', 'data' => $jobs], 200);
+    }
+
+    public function workerJobs(): \Illuminate\Http\JsonResponse
+    {
+        $jobs = Job::all();
+
+        $formattedJobs = $jobs->map(function ($job) {
+
+            // Handle null or invalid JSON safely
+            $meta = null;
+            if (!empty($job->category) && $job->category !== 'null') {
+                $meta = json_decode($job->category, true);
+            }
+
+            return [
+                'id' => (int) $job->job_id,
+
+                // Convert slug to human-readable title
+                'title' => isset($meta['task'])
+                    ? ucwords(str_replace('-', ' ', $meta['task']))
+                    : 'Untitled Job',
+
+                // Convert slug to readable category
+                'category' => isset($meta['category'])
+                    ? ucwords(str_replace('-', ' ', $meta['category']))
+                    : 'Unknown',
+
+                'subcategory' => isset($meta['subcategory'])
+                    ? ucwords(str_replace('-', ' ', $meta['subcategory']))
+                    : 'Unknown',
+
+                // Normalize status for frontend
+                'status' => match ($job->status) {
+                    'created'  => 'pending',
+                    'accepted' => 'accepted',
+                    'completed' => 'completed',
+                    default    => 'pending'
+                },
+
+                // Build frontend-friendly slugs
+                'slugs' => isset($meta)
+                    ? implode(' / ', [
+                        $meta['category'] ?? '',
+                        $meta['subcategory'] ?? '',
+                        $meta['task'] ?? ''
+                    ])
+                    : ''
+            ];
+        });
+
+        return response()->json([
+            'message' => 'Jobs fetched successfully',
+            'data' => $formattedJobs
+        ], 200);
+    }
+
 
     public function acceptJob()
     {
-        //code to accept job
+        $jobId = $this->request->input('jobId');
+        $job = Job::find($jobId);
+        if (!$job) {
+            return response()->json(['message' => 'Job not found'], 404);
+        }
+        $job->update(['status' => 'accepted','worker_id' => Auth::id()]);
+        return response()->json(['message' => 'Job accepted successfully'], 200);
     }
 
     public function readyJob()
