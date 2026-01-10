@@ -12,7 +12,10 @@ class Notification extends Model
     protected $fillable = [
         'user_id',
         'message',
-        'status'
+        'status',
+        'context_type',
+        'context_id',
+        'event_key',
     ];
 
     public $timestamps = true;

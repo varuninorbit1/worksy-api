@@ -11,8 +11,11 @@ namespace App\Http\Controllers\ActionControllers;
 
 use App\Http\Controllers\Controller;
 use App\Models\Job;
+use App\Models\User;
+use App\Services\NotificationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 class JobActionControllerAuthi extends Controller
 {
@@ -49,6 +52,15 @@ the functions would be*/
             'category'    => json_encode($request->input('slugs')),
             'status'      => 'created', // force status
         ]);
+
+        // 2. Create notification (IDEMPOTENT)
+        NotificationService::notifyOnce(
+            Auth::id(),
+            'job.created.' . $job->job_id,
+            'Your job has been created successfully.',
+            'job',
+            $job->job_id
+        );
 
         return response()->json([
             'message' => 'Job created successfully',
@@ -136,32 +148,193 @@ the functions would be*/
         $jobId = $this->request->input('jobId');
         $job = Job::find($jobId);
         if (!$job) {
-            //this should create an event that job is accepted and notify customer.
-            //how it can be done?
-            // it can be done using laravel events and listeners.
-            // the event can be created using php artisan make:event JobAccepted
-            // the listener can be created using php artisan make:listener NotifyCustomerOfJobAcceptance --event=JobAccepted
-            // then in the event we can pass the job details and in the listener we can notify the customer using email or sms.
             return response()->json(['message' => 'Job not found'], 404);
         }
-        $job->update(['status' => 'accepted','worker_id' => Auth::id()]);
+        $job->update(['status' => 'accepted', 'worker_id' => Auth::id()]);
+
+        // 🔔 Notify customer (idempotent)
+        NotificationService::notifyOnce(
+            $job->customer_id,
+            'job.accepted.' . $job->job_id,
+            'Your job has been accepted by a worker.',
+            'job',
+            $job->job_id
+        );
+
         return response()->json(['message' => 'Job accepted successfully'], 200);
     }
 
     public function readyJob()
     {
-        //code to mark job as ready
+        $jobId = $this->request->input('jobId');
+
+        return DB::transaction(function () use ($jobId) {
+
+            $job = Job::lockForUpdate()->find($jobId);
+
+            if (!$job) {
+                return response()->json(['message' => 'Job not found'], 404);
+            }
+
+            // ✅ STATE GUARD
+            if ($job->status !== 'accepted') {
+                return response()->json([
+                    'message' => 'Job is not in accepted state',
+                    'status'  => $job->status
+                ], 409);
+            }
+
+            // Ensure worker is assigned
+            if (!$job->worker_id) {
+                return response()->json([
+                    'message' => 'No worker assigned to this job'
+                ], 409);
+            }
+
+            // Mark job as ready
+            $job->update([
+                'status' => 'ready'
+            ]);
+
+            // 🔍 Resolve WORKER USER (role_id = 3)
+            $workerUserId = User::where('user_id', $job->worker_id)
+                ->where('role_id', 3)
+                ->value('user_id');
+
+            if (!$workerUserId) {
+                return response()->json([
+                    'message' => 'Assigned worker user not found'
+                ], 500);
+            }
+
+            // 🔔 Notify WORKER (idempotent)
+            NotificationService::notifyOnce(
+                $workerUserId,
+                'job.ready.' . $job->job_id,
+                'Payment has been confirmed. You may start the job.',
+                'job',
+                $job->job_id
+            );
+
+            return response()->json([
+                'message' => 'Job marked as ready'
+            ], 200);
+        });
     }
 
     public function startJob()
     {
-        //code to start job
+        $jobId = $this->request->input('jobId');
+
+        return DB::transaction(function () use ($jobId) {
+
+            $job = Job::lockForUpdate()->find($jobId);
+
+            if (!$job) {
+                return response()->json(['message' => 'Job not found'], 404);
+            }
+
+            // ✅ STATE GUARD
+            if ($job->status !== 'ready') {
+                return response()->json([
+                    'message' => 'Job is not in ready state',
+                    'status'  => $job->status
+                ], 409);
+            }
+
+            // Ensure worker exists
+            if (!$job->worker_id) {
+                return response()->json([
+                    'message' => 'No worker assigned to this job'
+                ], 409);
+            }
+
+            // Mark job as started
+            $job->update([
+                'status' => 'started'
+            ]);
+
+            // 🔍 Resolve CUSTOMER → USER
+            $customerUserId = Auth::id();
+
+            if (!$customerUserId) {
+                return response()->json([
+                    'message' => 'Customer user not found'
+                ], 500);
+            }
+
+            // 🔔 Notify CUSTOMER (idempotent)
+            NotificationService::notifyOnce(
+                $customerUserId,
+                'job.started.' . $job->job_id,
+                'The worker has started your job.',
+                'job',
+                $job->job_id
+            );
+
+            return response()->json([
+                'message' => 'Job started successfully'
+            ], 200);
+        });
     }
+
 
     public function endJob()
     {
-        //code to end job
+        $jobId = $this->request->input('jobId');
+
+        return DB::transaction(function () use ($jobId) {
+
+            $job = Job::lockForUpdate()->find($jobId);
+
+            if (!$job) {
+                return response()->json(['message' => 'Job not found'], 404);
+            }
+
+            // ✅ STATE GUARD
+            if ($job->status !== 'started') {
+                return response()->json([
+                    'message' => 'Job is not in started state',
+                    'status'  => $job->status
+                ], 409);
+            }
+
+            // Ensure worker exists
+            if (!$job->worker_id) {
+                return response()->json([
+                    'message' => 'No worker assigned to this job'
+                ], 409);
+            }
+
+            // Mark job as ended
+            $job->update([
+                'status' => 'ended'
+            ]);
+
+            // 🔍 Resolve CUSTOMER → USER
+            $customerUserId = Auth::id();
+
+            if (!$customerUserId) {
+                return response()->json([
+                    'message' => 'Customer user not found'
+                ], 500);
+            }
+
+            // 🔔 Notify CUSTOMER (idempotent)
+            NotificationService::notifyOnce(
+                $customerUserId,
+                'job.ended.' . $job->job_id,
+                'Your job has been completed. Please provide feedback.',
+                'feedback',
+                $job->job_id
+            );
+
+            return response()->json([
+                'message' => 'Job ended successfully'
+            ], 200);
+        });
     }
+
 
     public function archiveJob()
     {

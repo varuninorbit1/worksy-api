@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Controllers\ActionControllers\JobActionControllerAuthi;
+use App\Services\NotificationService;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -24,3 +26,29 @@ Route::get('/xdebug-test', function () {
     $c = $a + $b; // breakpoint here
     return "Xdebug working";
 });
+
+
+Route::get('/__test', function () {
+    dd(
+        NotificationService::class,
+        class_exists(NotificationService::class)
+    );
+});
+
+Route::get('/dev/job/{jobId}/ready', function ($jobId) {
+
+    // Fake a Request object (same pattern as your action controller)
+    $request = Request::create(
+        '/dev/job/ready',
+        'POST',
+        ['jobId' => $jobId]
+    );
+
+    // Manually bind auth (must be logged in)
+    auth()->loginUsingId(1); // 👈 TEMP: customer/admin user
+
+    $controller = new JobActionControllerAuthi($request);
+
+    return $controller->readyJob();
+
+})->middleware('auth');
