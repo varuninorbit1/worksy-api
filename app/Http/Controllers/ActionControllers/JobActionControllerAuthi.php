@@ -136,6 +136,12 @@ the functions would be*/
         $jobId = $this->request->input('jobId');
         $job = Job::find($jobId);
         if (!$job) {
+            //this should create an event that job is accepted and notify customer.
+            //how it can be done?
+            // it can be done using laravel events and listeners.
+            // the event can be created using php artisan make:event JobAccepted
+            // the listener can be created using php artisan make:listener NotifyCustomerOfJobAcceptance --event=JobAccepted
+            // then in the event we can pass the job details and in the listener we can notify the customer using email or sms.
             return response()->json(['message' => 'Job not found'], 404);
         }
         $job->update(['status' => 'accepted','worker_id' => Auth::id()]);
