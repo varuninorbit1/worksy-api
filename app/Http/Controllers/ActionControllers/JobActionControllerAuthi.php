@@ -72,15 +72,42 @@ the functions would be*/
 
     public function jobDetails()
     {
-        $request = $this->request;
-        $jobId = $request->input('jobId');
+        $jobId = $this->request->input('jobId');
+
         $job = Job::find($jobId);
+
         if (!$job) {
-            return response()->json(['message' => 'Job not found'], 404);
-        } else {
-            return response()->json(['message' => 'Job details fetched successfully', 'data' => json_decode($job->category)], 200);
+            return response()->json([
+                'message' => 'Job not found'
+            ], 404);
         }
+
+        // Decode category JSON safely
+        $meta = null;
+        if (!empty($job->category) && $job->category !== 'null') {
+            $meta = json_decode($job->category, true);
+        }
+
+        return response()->json([
+            'message' => 'Job details fetched successfully',
+            'data' => [
+                'job_id'      => (int) $job->job_id,
+                'customer_id' => (int) $job->customer_id,
+                'worker_id'   => $job->worker_id ? (int) $job->worker_id : null,
+
+                'category'    => $meta['category']    ?? null,
+                'subcategory' => $meta['subcategory'] ?? null,
+                'task'        => $meta['task']        ?? null,
+
+                // ✅ CRITICAL: send REAL status
+                'status'      => $job->status,
+
+                'created_at'  => $job->created_at,
+                'updated_at'  => $job->updated_at,
+            ]
+        ], 200);
     }
+
 
     public function jobsList()
     {
@@ -217,7 +244,7 @@ the functions would be*/
             );
 
             return response()->json([
-                'message' => 'Job marked as ready'
+                'message' => 'Thanks for the payment. Job marked as ready'
             ], 200);
         });
     }
