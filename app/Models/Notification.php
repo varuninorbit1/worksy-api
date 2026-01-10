@@ -15,8 +15,9 @@ class Notification extends Model
         'status',
         'context_type',
         'context_id',
-        'event_key',
+        'event_key'
     ];
+
 
     public $timestamps = true;
 }

@@ -39,7 +39,9 @@ class NotificationActionControllerAuthi
                 'notif_id',
                 'message',
                 'status',
-                'created_at'
+                'created_at',
+                'context_type',
+                'context_id'
             ]);
     }
 
